@@ -82,6 +82,7 @@ class Example:
     fields: dict[str, str]
     stories: set[str]
     rules: set[str]
+    owner: str | None
 
 
 @dataclass
@@ -90,6 +91,8 @@ class Question:
     title: str
     status: str
     answer: str
+    stories: set[str]
+    owner: str | None
 
 
 @dataclass
@@ -107,6 +110,7 @@ class Spec:
     rules: list[tuple[str, str]]
     examples: list[Example]
     questions: list[Question]
+    rule_owners: dict[str, str | None]
 
 
 @dataclass
@@ -195,11 +199,21 @@ def story_refs(text: str) -> set[str]:
 
 def parse_spec(doc: Document) -> Spec:
     stories, examples, questions = [], [], []
+    story_spans = []
+    for index, heading in enumerate(doc.headings):
+        if match := STORY_HEADING.match(heading.group(2)):
+            start, end = doc.span(index)
+            story_spans.append((start, end, f"US{int(match.group(1))}"))
+
+    def owner_at(position: int) -> str | None:
+        return next((story for start, end, story in story_spans if start <= position < end), None)
+
     for index, heading in enumerate(doc.headings):
         start, end = doc.span(index)
         title = heading.group(2)
         if match := STORY_HEADING.match(title):
-            stories.append(Story(f"US{int(match.group(1))}", match.group(2), doc.raw[start:end]))
+            direct_end = doc.headings[index + 1].start() if index + 1 < len(doc.headings) else end
+            stories.append(Story(f"US{int(match.group(1))}", match.group(2), doc.raw[start:direct_end]))
         elif match := ARTIFACT_HEADING.match(title):
             fields = doc.fields(start, end)
             if match.group(1).startswith("EX-"):
@@ -210,6 +224,7 @@ def parse_spec(doc: Document) -> Spec:
                         fields,
                         story_refs(fields.get("stories", "")),
                         set(RULE_ID.findall(fields.get("rules", ""))),
+                        owner_at(heading.start()),
                     )
                 )
             else:
@@ -219,11 +234,13 @@ def parse_spec(doc: Document) -> Spec:
                         match.group(2),
                         fields.get("status", "").upper(),
                         fields.get("answer", ""),
+                        story_refs(fields.get("affects", "")),
+                        owner_at(heading.start()),
                     )
                 )
-    start, end = doc.section("Requirements") or (0, len(doc.raw))
-    rules = [(m.group(1), m.group(2)) for m in RULE.finditer(doc.masked, start, end)]
-    return Spec(stories, rules, examples, questions)
+    matches = list(RULE.finditer(doc.masked))
+    rules = [(m.group(1), m.group(2)) for m in matches]
+    return Spec(stories, rules, examples, questions, {m.group(1): owner_at(m.start()) for m in matches})
 
 
 def parse_tasks(doc: Document) -> list[Task]:
@@ -355,14 +372,11 @@ def check_rule_independence(spec: Spec, findings: Findings) -> None:
 
     rules = {rule_id for rule_id, _ in spec.rules}
     examples = {example.id for example in spec.examples}
-    stories = {story.id for story in spec.stories}
     by_example = {(e.id, rule) for e in spec.examples for rule in e.rules}
-    by_story = {(story, rule) for e in spec.examples for story in e.stories for rule in e.rules}
-    for label, pairs, others in (("Examples", by_example, examples), ("Stories", by_story, stories)):
-        if is_one_to_one(pairs, others, rules):
-            findings.warnings.append(
-                f"Rules map one-to-one to {label}; check that each is a durable obligation"
-            )
+    if is_one_to_one(by_example, examples, rules):
+        findings.warnings.append(
+            "Rules map one-to-one to Examples; check that each is a durable obligation"
+        )
 
 
 def check_spec(doc: Document, spec: Spec, feature_dir: Path, findings: Findings) -> None:
@@ -399,6 +413,10 @@ def check_spec(doc: Document, spec: Spec, feature_dir: Path, findings: Findings)
     others = feature_examples(feature_dir.parent, exclude=feature_dir)
     for example in spec.examples:
         check_example(example, spec, others, findings)
+        if example.owner and example.owner not in example.stories:
+            findings.warnings.append(
+                f"{example.id} is under {example.owner} but does not list that Story"
+            )
 
     for question in spec.questions:
         if question.status not in RESOLVED_STATUSES:
@@ -406,6 +424,31 @@ def check_spec(doc: Document, spec: Spec, feature_dir: Path, findings: Findings)
             errors.append(f"{question.id} is unresolved ({status}): {question.title}")
         elif not question.answer:
             errors.append(f"{question.id} is {question.status} but has no Answer")
+        for ref in sorted(question.stories - {story.id for story in spec.stories}):
+            errors.append(f"{question.id} affects undefined Story {ref}")
+        if not question.stories:
+            findings.warnings.append(f"{question.id} has no Story IDs in Affects; review its scope")
+        if question.owner and question.stories and question.stories != {question.owner}:
+            findings.warnings.append(
+                f"{question.id} is under {question.owner} but Affects lists "
+                f"{', '.join(sorted(question.stories))}; review its scope"
+            )
+        elif not question.owner and len(question.stories) == 1:
+            findings.warnings.append(
+                f"{question.id} affects only {next(iter(question.stories))}; consider moving it under that Story"
+            )
+
+    for rule_id, _ in spec.rules:
+        linked_stories = {story for example in spec.examples if rule_id in example.rules for story in example.stories}
+        owner = spec.rule_owners[rule_id]
+        if owner and linked_stories - {owner}:
+            findings.warnings.append(
+                f"{rule_id} is under {owner} but linked Examples cover other Stories; review its scope"
+            )
+        elif not owner and len(linked_stories) == 1:
+            findings.warnings.append(
+                f"{rule_id} is linked only to {next(iter(linked_stories))}; consider moving it under that Story"
+            )
 
     check_rule_independence(spec, findings)
 
@@ -416,6 +459,38 @@ def check_plan(doc: Document, spec: Spec, findings: Findings) -> None:
     present |= story_refs(doc.masked)
     required = [s.id for s in spec.stories] + [r for r, _ in spec.rules] + [e.id for e in spec.examples]
     findings.errors += [f"{value} is missing from plan.md" for value in required if value not in present]
+    shared = doc.section("Shared Technical Design")
+    if not shared or not doc.masked[slice(*shared)].strip():
+        findings.errors.append("plan.md has no Shared Technical Design (write None if not needed)")
+    else:
+        shared_rules = set(RULE_ID.findall(doc.masked[slice(*shared)]))
+        for rule_id, _ in spec.rules:
+            if spec.rule_owners[rule_id] is None and rule_id not in shared_rules:
+                findings.errors.append(f"{rule_id} is missing from Shared Technical Design")
+
+    section = doc.section("Story Technical Design")
+    if not section:
+        findings.errors.append("plan.md has no Story Technical Design section")
+        return
+    story_designs = {}
+    for index, heading in enumerate(doc.headings):
+        if section[0] <= heading.start() < section[1] and (match := STORY_HEADING.match(heading.group(2))):
+            story_designs[f"US{int(match.group(1))}"] = doc.span(index)
+    for story in spec.stories:
+        if story.id not in story_designs:
+            findings.errors.append(f"{story.id} has no Story Technical Design subsection")
+            continue
+        start, end = story_designs[story.id]
+        content = doc.masked[start:end]
+        if not doc.fields(start, end).get("design"):
+            findings.errors.append(f"{story.id} has no Design description in Story Technical Design")
+        expected_examples = {example.id for example in spec.examples if story.id in example.stories}
+        expected_rules = {rule for rule, owner in spec.rule_owners.items() if owner == story.id}
+        expected_rules |= {rule for example in spec.examples if story.id in example.stories for rule in example.rules}
+        for value in sorted(expected_examples - set(EXAMPLE_ID.findall(content))):
+            findings.errors.append(f"{value} is missing from {story.id} Story Technical Design")
+        for value in sorted(expected_rules - set(RULE_ID.findall(content))):
+            findings.errors.append(f"{value} is missing from {story.id} Story Technical Design")
 
 
 def example_test_tasks(example_id: str, tasks: list[Task]) -> list[Task]:

@@ -32,6 +32,18 @@
 
 [Gates determined based on constitution file]
 
+## Shared Technical Design *(mandatory)*
+
+<!--
+  Describe only technical decisions and infrastructure needed by multiple Stories
+  or by an epic-wide constraint. Name the cross-Story Rule IDs they implement.
+  For any such Rule without an Example, describe how it will be verified here.
+  State "None" if there are no shared concerns; do not move a single Story's design
+  here merely because it uses shared infrastructure.
+-->
+
+[Shared design and cross-Story Rule IDs, or None]
+
 ## Example Mapping *(mandatory)*
 
 *GATE: Every Question in spec.md is ANSWERED or ASSUMPTION before research starts.*
@@ -52,11 +64,21 @@
 |---------|---------|----------------|---------|---------|---------------|
 | EX-001 | US1 | FR-001 | NEW | [fixture file path] | [test file path] |
 
-### Rules Without an Example
+## Story Technical Design *(mandatory)*
 
-<!-- List each one with how it will be verified. Remove this section if empty. -->
+<!--
+  Add one subsection per Story. Describe the design and concrete files, contracts,
+  data changes, and dependencies needed for that Story. Cite every local Rule and
+  every Example linked to the Story, plus shared Rules the Story implements.
+  Refer to shared design rather than duplicating it. These sections drive story tasks.
+-->
 
-- [Rule ID and how it will be verified]
+### User Story 1 - [Story title]
+
+- **Rules**: FR-001
+- **Examples**: EX-001
+- **Design**: [Story-specific technical approach and affected files]
+<!-- For each local Rule without an Example, describe how it will be verified here. -->
 
 ## Project Structure
 
@@ -81,6 +103,8 @@ specs/[###-feature]/
 ```
 
 **Structure Decision**: [Selected structure and the real directories above]
+
+<!-- This is an index; explain Story-specific changes in the corresponding design. -->
 
 ## Complexity Tracking
 
