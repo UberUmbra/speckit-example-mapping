@@ -15,6 +15,9 @@
 <!--
   A Story is a prioritized slice of user value (P1 is the most critical). Each one
   must be deliverable and testable on its own.
+  Read the shared personas in .specify/memory/personas.md and link each Story to
+  the relevant persona aliases as written there. Do not duplicate persona definitions
+  in this file.
   Keep each Story's Rules, Examples, Questions, and story-specific edge cases
   under that Story. Use the epic-level sections only for concerns spanning
   multiple Stories. Describe the value separately from its Rules and Examples.
@@ -23,6 +26,8 @@
 ### User Story 1 - [Brief Title] (Priority: P1)
 
 [Describe this user journey and the value it delivers, in plain language]
+
+**Personas**: [Human-readable persona alias]
 
 **Why this priority**: [Explain the value and why it has this priority level]
 
