@@ -24,6 +24,10 @@ A shopper proves the purchase to an employer.
 
 **Acceptance Scenarios**: EX-001, EX-002
 
+#### Functional Requirements
+
+- **FR-003**: System MUST make settled receipts available for reprinting
+
 ## Requirements *(mandatory)*
 
 ### Functional Requirements
@@ -52,7 +56,7 @@ Ada Lovelace, Berlin, 2 books at 12.50 EUR, 7% VAT, 2026-01-15
 ### EX-002 - Kenji reprints an old receipt
 
 - **Stories**: US2
-- **Rules**: FR-002
+- **Rules**: FR-002, FR-003
 - **Dataset**: NEW
 - **Data**: Kenji Sato, order 88121, 3400 JPY, paid 2025-11-02
 - **Given**: the book price rose to 3900 JPY afterwards
@@ -64,7 +68,7 @@ Ada Lovelace, Berlin, 2 books at 12.50 EUR, 7% VAT, 2026-01-15
 ### QU-001 - Is VAT rounded per line or per order?
 
 - **Status**: ANSWERED
-- **Affects**: FR-001
+- **Affects**: US1, US2, FR-001
 - **Answer**: Per order
 """
 
@@ -73,7 +77,21 @@ PLAN = """# Implementation Plan: Checkout
 | Example | Stories | Rules executed |
 |---------|---------|----------------|
 | EX-001 | US1, US2 | FR-001, FR-002 |
-| EX-002 | US2 | FR-002 |
+| EX-002 | US2 | FR-002, FR-003 |
+
+## Shared Technical Design
+
+FR-001 and FR-002 are implemented in the shared order service.
+
+## Story Technical Design
+
+### User Story 1 - Pay
+
+**Design**: FR-001, FR-002 and EX-001 use the payment flow.
+
+### User Story 2 - Receipt
+
+**Design**: FR-001, FR-002, FR-003, EX-001 and EX-002 use the receipt flow.
 """
 
 TASKS = """# Tasks: Checkout
@@ -161,7 +179,7 @@ class ExampleMappingTests(unittest.TestCase):
     def test_broken_mappings_are_rejected(self):
         cases = {
             "EX-001 links to undefined Rule FR-009": ("FR-001, FR-002\n- **Dataset", "FR-009\n- **Dataset"),
-            "EX-002 links to no Rule": ("- **Rules**: FR-002", "- **Rules**:"),
+            "EX-002 links to no Rule": ("- **Rules**: FR-002, FR-003", "- **Rules**:"),
             "EX-002 links to undefined Story US7": ("- **Stories**: US2", "- **Stories**: US7"),
             "EX-002 has no Data": ("Kenji Sato, order 88121, 3400 JPY, paid 2025-11-02", ""),
             "EX-002 has no Then": ("the receipt still shows 3400 JPY", ""),
@@ -178,6 +196,68 @@ class ExampleMappingTests(unittest.TestCase):
         self.write(plan=PLAN.replace("EX-002", "EX-0020"))
         self.assert_error("EX-002 is missing from plan.md", "plan")
 
+    def test_story_and_shared_design_must_cover_their_own_concerns(self):
+        cases = (
+            (PLAN.replace("## Shared Technical Design", "## Architecture"), "no Shared Technical Design"),
+            (PLAN.replace("FR-001 and FR-002 are implemented", "FR-001 is implemented"),
+             "FR-002 is missing from Shared Technical Design"),
+            (PLAN.replace("## Story Technical Design", "## Design"), "no Story Technical Design"),
+            (PLAN.replace("### User Story 2 - Receipt", "### Receipt"),
+             "US2 has no Story Technical Design subsection"),
+            (PLAN.replace("FR-001, FR-002, FR-003, EX-001 and EX-002 use", "FR-001, FR-002, EX-001 and EX-002 use"),
+             "FR-003 is missing from US2 Story Technical Design"),
+            (PLAN.replace("FR-001, FR-002 and EX-001 use", "FR-001 and FR-002 use"),
+             "EX-001 is missing from US1 Story Technical Design"),
+            (PLAN.replace("**Design**: FR-001, FR-002 and EX-001 use the payment flow.",
+                          "FR-001, FR-002 and EX-001"), "US1 has no Design description"),
+        )
+        for plan, expected in cases:
+            with self.subTest(expected=expected):
+                self.write(plan=plan)
+                self.assert_error(expected, "plan")
+
+    def test_story_scope_uses_explicit_mappings_for_warnings(self):
+        spec = SPEC.replace("**Affects**: US1, US2, FR-001", "**Affects**: US1, FR-001")
+        self.write(spec=spec)
+        self.assertIn("QU-001 affects only US1", " ".join(validate(self.feature, "spec").warnings))
+
+        spec = spec.replace("## Questions\n\n### QU-001", "#### Questions\n\n##### QU-001")
+        # Put the Question under US2 while retaining its explicit US1 scope.
+        question = spec[spec.index("#### Questions\n\n##### QU-001"):]
+        spec = spec[:spec.index("#### Questions\n\n##### QU-001")]
+        spec = spec.replace("## Requirements *(mandatory)*", question + "\n## Requirements *(mandatory)*")
+        self.write(spec=spec)
+        self.assertIn("QU-001 is under US2", " ".join(validate(self.feature, "spec").warnings))
+
+        spec = SPEC.replace("- **Rules**: FR-002, FR-003", "- **Rules**: FR-002")
+        spec = spec.replace("- **Rules**: FR-001, FR-002", "- **Rules**: FR-001, FR-002, FR-003")
+        self.write(spec=spec)
+        self.assertIn("FR-003 is under US2", " ".join(validate(self.feature, "spec").warnings))
+
+    def test_questions_without_story_references_are_reviewable(self):
+        self.edit_spec("**Affects**: US1, US2, FR-001", "**Affects**: FR-001")
+        self.assertIn("QU-001 has no Story IDs", " ".join(validate(self.feature, "spec").warnings))
+        self.edit_spec("**Affects**: US1, US2, FR-001", "**Affects**: US9, FR-001")
+        self.assert_error("QU-001 affects undefined Story US9", "spec")
+
+    def test_local_rule_without_example_is_still_required_in_story_design(self):
+        spec = SPEC.replace("- **Rules**: FR-002, FR-003", "- **Rules**: FR-002")
+        plan = PLAN.replace("FR-001, FR-002, FR-003, EX-001 and EX-002 use",
+                            "FR-001, FR-002, EX-001 and EX-002 use")
+        self.write(spec=spec, plan=plan)
+        self.assert_error("FR-003 is missing from US2 Story Technical Design", "plan")
+
+    def test_nested_examples_and_questions_are_parsed(self):
+        spec = SPEC.replace("## Examples *(mandatory)*\n\n### EX-001", "#### Examples\n\n##### EX-001")
+        spec = spec.replace("### EX-002", "##### EX-002")
+        # Move the Examples and Question into US2 while keeping global Rules.
+        start = spec.index("#### Examples\n\n##### EX-001")
+        nested = spec[start:]
+        nested = nested.replace("## Questions\n\n### QU-001", "#### Questions\n\n##### QU-001")
+        spec = spec[:start].replace("## Requirements *(mandatory)*", nested + "\n## Requirements *(mandatory)*")
+        self.write(spec=spec)
+        self.assertEqual(validate(self.feature, "spec").errors, [])
+
     def test_every_story_phase_needs_a_test_task_for_its_examples(self):
         self.write(tasks=TASKS.replace("T002 [US2] Extend the EX-001 test", "T002 [US2] Render"))
         self.assert_error("no [US2] test task for EX-001")
@@ -190,7 +270,10 @@ class ExampleMappingTests(unittest.TestCase):
             "still show 3400 JPY on the receipt",
         )
         self.assertIn("FR-002 reads like a rewrite of EX-002", validate(self.feature).warnings)
-        self.edit_spec("- **Rules**: FR-001, FR-002", "- **Rules**: FR-001")
+        spec = SPEC.replace("- **FR-003**: System MUST make settled receipts available for reprinting\n", "")
+        spec = spec.replace("- **Rules**: FR-001, FR-002", "- **Rules**: FR-001")
+        spec = spec.replace("- **Rules**: FR-002, FR-003", "- **Rules**: FR-002")
+        self.write(spec=spec)
         self.assertTrue(any("one-to-one to Examples" in w for w in validate(self.feature).warnings))
 
     def test_dataset_status_is_checked_across_features(self):

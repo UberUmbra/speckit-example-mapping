@@ -44,6 +44,8 @@ a Question to make the gate pass.
   list the Rule in the plan with how it will be verified.
 - "repeats": reuse the named Example.
 - "use realistic real-world values": replace the synthetic value, unless it is genuine.
+- Scope warnings: review whether the Rule, Question, or Example belongs under a Story
+  or spans Stories. Example links are evidence, not proof, of a Rule's scope.
 
 Re-run the script after each round of fixes.
 

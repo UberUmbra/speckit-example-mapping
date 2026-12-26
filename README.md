@@ -29,6 +29,19 @@ specify extension add example-mapping --from <release ZIP URL>
 Stories and Rules use Spec Kit's own IDs, so core commands such as `/speckit.tasks` and
 `/speckit.analyze` understand them.
 
+### Story cohesion
+
+Each Story contains its own Rules, Examples, Questions, edge cases, and applicable
+entities, outcomes, and assumptions. Only cross-Story concerns belong in the epic-level
+sections. Examples are the independent tests: define a shared Example once under one of
+its Stories, list all its Stories in its `Stories` field, and reference its ID from the
+others. Include affected Story IDs in each Question's `Affects` field.
+
+The plan separates shared technical design from a subsection for each Story. Each
+Story's design identifies its Rules and Examples; its tasks include its own design,
+implementation, fixtures, and Example tests. Shared setup and foundational tasks are
+reserved for cross-Story work.
+
 ## What happens in each phase
 
 | Phase | Before | After |
@@ -90,8 +103,13 @@ Story's result without writing the report file.
 | 2 | The check could not run |
 
 Some findings are warnings, because only a person or agent can judge them: a Rule that
-reads like a Story or Example, Rules that map one-to-one, a Rule with no Example,
-repeated Examples, and synthetic data such as "foo". They do not fail the gate.
+reads like a Story or Example, Rules that map one-to-one to Examples, a Rule with no Example,
+repeated Examples, synthetic data such as "foo", and potentially misplaced Rules,
+Questions, or Examples. Scope warnings use explicit Story references and Example links;
+they are hints, not proof that a Rule or Question is cross-Story. They do not fail the
+gate. The plan gate requires separate shared and per-Story design sections, a Design
+description for each Story, and references to its local Rules and linked Examples and
+Rules.
 
 ## Compatibility
 
@@ -104,6 +122,10 @@ The extension uses only standard extension commands, hooks, and templates.
   the clarified answers.
 - Specifications written before the extension was installed have no Examples, so they
   fail the gates until you add them.
+- Existing plans need a `Shared Technical Design` section and a `Story Technical
+  Design` section with a `User Story N` subsection for each Story. Reference shared
+  Rules in the shared section and each Story's Rules and Examples in its subsection.
+  Write `None` for shared design when there are no shared concerns.
 
 ## Manage
 
