@@ -1,0 +1,6 @@
+tests/
+.git/
+.github/
+__pycache__/
+*.pyc
+example-mapped.md

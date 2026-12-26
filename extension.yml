@@ -1,0 +1,85 @@
+schema_version: "1.0"
+
+extension:
+  id: "example-mapping"
+  name: "Example Mapping"
+  version: "1.0.0"
+  description: "Adds Story, Rule, Example, and Question mapping, with gates, to the existing Spec Kit workflow."
+  author: "Repository contributors"
+  license: "MIT"
+  category: "process"
+  effect: "read-write"
+
+requires:
+  # First release whose core specify and plan commands run before/after hooks.
+  speckit_version: ">=0.3.2"
+  tools:
+    - name: "python"
+      version: ">=3.9"
+      required: true
+
+provides:
+  commands:
+    - name: "speckit.example-mapping.dataset"
+      file: "commands/speckit.example-mapping.dataset.md"
+      description: "List the project's existing Examples so a new specification can reuse them"
+    - name: "speckit.example-mapping.gate"
+      file: "commands/speckit.example-mapping.gate.md"
+      description: "Check Stories, Rules, Examples, and Questions before the next phase starts"
+    - name: "speckit.example-mapping.report"
+      file: "commands/speckit.example-mapping.report.md"
+      description: "Report every Example with its covering tests and pass evidence"
+  # Releases before 0.16.2 ignore this list and find the templates by file name.
+  templates:
+    - name: "spec-template"
+      file: "templates/spec-template.md"
+      description: "Specification template with Example Mapping sections"
+    - name: "plan-template"
+      file: "templates/plan-template.md"
+      description: "Plan template with Example, Rule, and test coverage"
+    - name: "tasks-template"
+      file: "templates/tasks-template.md"
+      description: "Task template with mandatory Example tests and phase gates"
+
+hooks:
+  before_specify:
+    command: "speckit.example-mapping.dataset"
+    optional: false
+    description: "List existing Examples for reuse"
+  after_specify:
+    command: "speckit.example-mapping.gate"
+    optional: false
+    description: "Check the mapping and ask the user every open Question"
+  after_clarify:
+    command: "speckit.example-mapping.gate"
+    optional: false
+    description: "Record clarified answers and re-check the mapping"
+  before_plan:
+    command: "speckit.example-mapping.gate"
+    optional: false
+    description: "Block planning while any Question is unresolved"
+  after_plan:
+    command: "speckit.example-mapping.gate"
+    optional: false
+    description: "Check that the plan covers every Story, Rule, and Example"
+  before_tasks:
+    command: "speckit.example-mapping.gate"
+    optional: false
+    description: "Block task generation while the plan is incomplete, and select the tasks template"
+  after_tasks:
+    command: "speckit.example-mapping.gate"
+    optional: false
+    description: "Check that every Story phase tests each of its Examples"
+  before_implement:
+    command: "speckit.example-mapping.gate"
+    optional: false
+    description: "Block implementation while the mapping is incomplete"
+  after_implement:
+    command: "speckit.example-mapping.report"
+    optional: false
+    description: "Produce the Example test report with pass evidence"
+
+tags:
+  - "specification"
+  - "testing"
+  - "example-mapping"

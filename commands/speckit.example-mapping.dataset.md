@@ -1,0 +1,35 @@
+---
+description: "List the project's existing Examples so a new specification can reuse them"
+---
+
+# Example Dataset
+
+Runs as the `before_specify` hook. It prepares context for the specification and does
+not create a branch, a directory, or a file.
+
+## Execution
+
+From the project root, run (use `python3` if `python` is unavailable):
+
+```bash
+python .specify/extensions/example-mapping/scripts/example_mapping.py dataset
+```
+
+If Python is unavailable, read the `## Examples` section of every `specs/*/spec.md`
+instead, and tell the user that the Example Mapping gates cannot run.
+
+## Use the result while writing the specification
+
+- Keep every mandatory section already present in the new `spec.md`, including
+  `## Examples` and `## Questions`, even if the core template does not list it.
+- **Reuse first.** If an existing Example fits, copy its subsection with the same ID and
+  the same Data, set **Dataset** to `REUSED`, and link it to this feature's own Stories
+  and Rules. If it needs more Data, keep the ID and set `EXTENDED`.
+- Otherwise start new IDs from the printed "Next unused Example ID" and set `NEW`.
+- Take real-world data from the user's description where possible. Never use synthetic
+  values such as "foo" or "user1".
+- Write Rules (`FR-###`) as obligations that hold beyond the Examples. Never rewrite a
+  Story or an Example as a Rule.
+- Record every ambiguity as an `OPEN` Question. Do not settle it silently with a guess.
+  When the limit on `[NEEDS CLARIFICATION]` markers is reached, record the remaining
+  ones as `OPEN` Questions with a proposed default.

@@ -1,0 +1,120 @@
+# Spec Kit Example Mapping Extension
+
+Adds [Example Mapping](https://cucumber.io/blog/bdd/example-mapping-introduction/)
+to Spec Kit. You keep using `/speckit.specify`, `/speckit.plan`, `/speckit.tasks`, and
+`/speckit.implement`. The extension replaces their templates and checks the result
+through hooks.
+
+## Install
+
+Requires Spec Kit 0.3.2 or later, and Python 3.9 or later on `PATH`.
+
+```bash
+# From a local checkout
+specify extension add --dev /path/to/speckit-example-mapping
+
+# From a release archive
+specify extension add example-mapping --from <release ZIP URL>
+```
+
+## Artifacts
+
+| Artifact | ID | Meaning |
+|----------|----|---------|
+| Story | `US1` (`User Story 1`) | A prioritized slice of user value |
+| Rule | `FR-001` | A durable system obligation, not a rewritten Story or Example |
+| Example | `EX-001` | An acceptance scenario with real-world data |
+| Question | `QU-001` | An ambiguity that only the user can settle |
+
+Stories and Rules use Spec Kit's own IDs, so core commands such as `/speckit.tasks` and
+`/speckit.analyze` understand them.
+
+## What happens in each phase
+
+| Phase | Before | After |
+|-------|--------|-------|
+| `/speckit.specify` | Lists existing Examples for reuse | Checks the mapping and asks you every open Question |
+| `/speckit.clarify` | | Copies your answers into the Questions and checks again |
+| `/speckit.plan` | Blocks until every Question is resolved | Checks that every Story, Rule, and Example is planned |
+| `/speckit.tasks` | Blocks until the plan is complete | Checks that each Story tests every one of its Examples |
+| `/speckit.implement` | Blocks until all of the above pass | Runs the tests and writes `example-test-report.md` |
+
+Spec Kit hooks are instructions to the coding agent. The checks are deterministic, but
+an agent that ignores its hooks can skip them. To enforce them, also run the script
+in CI.
+
+### Questions
+
+A Question is `OPEN` until you answer it (`ANSWERED`) or accept a proposed default
+(`ASSUMPTION`). Any other status blocks planning.
+
+### Reusing Examples
+
+Example IDs are unique across the project, so all Examples together form one test
+dataset. Each Example declares its **Dataset** status:
+
+- `NEW`: first use of this ID.
+- `REUSED`: an earlier feature's Example with the same Data.
+- `EXTENDED`: an earlier feature's Example with more Data.
+
+### Test evidence
+
+The report reads JUnit XML, which most test runners can write. A test covers an Example
+when its name or class contains the ID: `test_ex_001_total`, `testEx001Total`, or
+`"EX-001 total"`.
+
+An Example passes when at least one covering test passed, none failed, and its test tasks
+are checked off. The report passes only when every Example does.
+
+## Script
+
+The hooks run this script. You can also run it yourself, from the project root:
+
+```bash
+SCRIPT=.specify/extensions/example-mapping/scripts/example_mapping.py
+
+python $SCRIPT dataset
+python $SCRIPT gate tasks --feature-dir specs/001-checkout
+python $SCRIPT report --feature-dir specs/001-checkout --junit "results/*.xml"
+python $SCRIPT report --story US1 --junit "results/*.xml"
+```
+
+`gate` takes `spec`, `plan`, or `tasks`, and also checks the earlier artifacts. Without
+`--feature-dir`, the script uses the active Spec Kit feature. `report --story` prints one
+Story's result without writing the report file.
+
+| Exit code | Meaning |
+|-----------|---------|
+| 0 | Passed |
+| 1 | The gate or report failed |
+| 2 | The check could not run |
+
+Some findings are warnings, because only a person or agent can judge them: a Rule that
+reads like a Story or Example, Rules that map one-to-one, a Rule with no Example,
+repeated Examples, and synthetic data such as "foo". They do not fail the gate.
+
+## Compatibility
+
+The extension uses only standard extension commands, hooks, and templates.
+
+- It replaces the core `spec`, `plan`, and `tasks` templates. Project overrides in
+  `.specify/templates/overrides/` and presets take precedence over it. If you use
+  either, keep the sections and IDs above, or the gates will fail.
+- Some older releases have no `after_clarify` hook. The `before_plan` gate then picks up
+  the clarified answers.
+- Specifications written before the extension was installed have no Examples, so they
+  fail the gates until you add them.
+
+## Manage
+
+```bash
+specify extension disable example-mapping
+specify extension enable example-mapping
+specify extension remove example-mapping
+```
+
+## Develop
+
+```bash
+python -m unittest discover -s tests
+```
