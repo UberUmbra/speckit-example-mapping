@@ -17,11 +17,33 @@ specify extension add --dev /path/to/speckit-example-mapping
 specify extension add example-mapping --from <release ZIP URL>
 ```
 
+## Project setup
+
+After `/speckit.constitution` and before the first `/speckit.specify`, run:
+
+```text
+/speckit.example-mapping.personas
+```
+
+Skill-based integrations use `/speckit-example-mapping-personas` instead.
+
+Define the project's personas with the agent. The command writes the shared
+`.specify/memory/personas.md` file alongside the constitution, with distinct,
+human-readable aliases such as `Returning Shopper`. Run this setup once per project;
+revisit the command to refine personas with the user's agreement as the project
+evolves. Keep aliases stable across specifications; if an alias changes, update its
+existing references as well.
+
+Each specification reads the shared file and references the relevant persona aliases
+in each Story rather than copying the persona definitions. If a persona is missing
+or does not fit, resolve that with the user before writing the feature.
+
 ## Artifacts
 
 | Artifact | ID | Meaning |
 |----------|----|---------|
 | Story | `US1` (`User Story 1`) | A prioritized slice of user value |
+| Persona | `Returning Shopper` | A shared representation of a person or role served by the project |
 | Rule | `FR-001` | A durable system obligation, not a rewritten Story or Example |
 | Example | `EX-001` | An acceptance scenario with real-world data |
 | Question | `QU-001` | An ambiguity that only the user can settle |
@@ -46,7 +68,7 @@ reserved for cross-Story work.
 
 | Phase | Before | After |
 |-------|--------|-------|
-| `/speckit.specify` | Lists existing Examples for reuse | Checks the mapping and asks you every open Question |
+| `/speckit.specify` | Reads shared personas and lists existing Examples for reuse | Checks the mapping and asks you every open Question |
 | `/speckit.clarify` | | Copies your answers into the Questions and checks again |
 | `/speckit.plan` | Blocks until every Question is resolved | Checks that every Story, Rule, and Example is planned |
 | `/speckit.tasks` | Blocks until the plan is complete | Checks that each Story tests every one of its Examples |
@@ -54,7 +76,8 @@ reserved for cross-Story work.
 
 Spec Kit hooks are instructions to the coding agent. The checks are deterministic, but
 an agent that ignores its hooks can skip them. To enforce them, also run the script
-in CI.
+in CI. Persona setup and Story references are agent instructions, not checks performed
+by the script.
 
 ### Questions
 
@@ -122,6 +145,8 @@ The extension uses only standard extension commands, hooks, and templates.
   the clarified answers.
 - Specifications written before the extension was installed have no Examples, so they
   fail the gates until you add them.
+- Existing projects should run `/speckit.example-mapping.personas` before their next
+  specification. Existing specifications are not automatically updated.
 - Existing plans need a `Shared Technical Design` section and a `Story Technical
   Design` section with a `User Story N` subsection for each Story. Reference shared
   Rules in the shared section and each Story's Rules and Examples in its subsection.

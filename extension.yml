@@ -20,6 +20,9 @@ requires:
 
 provides:
   commands:
+    - name: "speckit.example-mapping.personas"
+      file: "commands/speckit.example-mapping.personas.md"
+      description: "Define shared project personas before writing specifications"
     - name: "speckit.example-mapping.dataset"
       file: "commands/speckit.example-mapping.dataset.md"
       description: "List the project's existing Examples so a new specification can reuse them"

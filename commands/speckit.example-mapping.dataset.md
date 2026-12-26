@@ -7,6 +7,19 @@ description: "List the project's existing Examples so a new specification can re
 Runs as the `before_specify` hook. It prepares context for the specification and does
 not create a branch, a directory, or a file.
 
+## Shared personas
+
+Before creating a feature, read `.specify/memory/personas.md`. If it is missing, stop
+the current `/speckit.specify` command and ask the user to run
+`/speckit.example-mapping.personas` first (or `/speckit-example-mapping-personas`
+when the integration uses skill names). Do not create personas from assumptions.
+
+Use the shared personas when identifying who benefits from each Story. Reference their
+human-readable aliases in the Story's **Personas** field, exactly as defined in the
+shared file; do not copy their definitions into the feature specification. If no
+existing persona fits, ask the user to clarify or confirm an update to the shared
+file before proceeding.
+
 ## Execution
 
 From the project root, run (use `python3` if `python` is unavailable):
